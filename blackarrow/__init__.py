@@ -95,6 +95,13 @@ def get_args(manual_args: Optional[str] = None) -> argparse.Namespace:
         help="Replace text found in place with supplied",
     )
     parser.add_argument(
+        "-C",
+        "--context",
+        type=int,
+        default=0,
+        help="Show this many lines before and after each match",
+    )
+    parser.add_argument(
         "-D",
         "--depth",
         type=int,
@@ -113,5 +120,7 @@ def get_args(manual_args: Optional[str] = None) -> argparse.Namespace:
         args = parser.parse_args(args=manual_args)
     else:
         args = parser.parse_args()
+    if args.context < 0:
+        parser.error("--context must be non-negative")
     args.regex = args.regex_positional
     return args

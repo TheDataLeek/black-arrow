@@ -7,6 +7,7 @@ Python3.5+
 """
 
 import argparse
+from collections import deque
 import os
 import re
 import multiprocessing as mp
@@ -86,11 +87,12 @@ def start_search(args: argparse.Namespace):
     indexer.start()
     processes.append(indexer)
 
+    context = 0 if args.match_only else getattr(args, "context", 0)
     for i in range(numworkers):
         worker = mp.Process(
             name=f"worker-{i + 1}",
             target=file_searching_worker,
-            args=(i, search_re, args.replace, search_queue, output),
+            args=(i, search_re, args.replace, search_queue, output, context),
         )
         worker.start()
         processes.append(worker)
@@ -130,7 +132,8 @@ def index_worker(
 
 
 def file_searching_worker(
-    worker_num: int, regex: RETYPE, replace: Union[str, None], search_queue: Queue, output: Queue
+    worker_num: int, regex: RETYPE, replace: Union[str, None],
+    search_queue: Queue, output: Queue, context: int = 0,
 ) -> None:
     line_count = 0
     file_count = 0
@@ -149,14 +152,26 @@ def file_searching_worker(
                 new_text = None
                 with open(name, "r") as ofile:
                     matched_lines = []
+                    # Only buffer lines not already included by an earlier match.
+                    before = deque(maxlen=context)
+                    through = 0
+                    matches = 0
                     i = 1
                     for line in ofile:
                         match = regex.search(line)
                         if match:
+                            matches += 1
+                            matched_lines.extend(before)
+                            before.clear()
                             matched_lines.append((i, line.strip(), match.group(0)))
+                            through = i + context
+                        elif i <= through:
+                            matched_lines.append((i, line.rstrip("\n"), None))
+                        elif context:
+                            before.append((i, line.rstrip("\n"), None))
                         i += 1
                     line_count += i
-                    found_count += len(matched_lines)
+                    found_count += matches
                     for value in matched_lines:
                         if replace is not None:
                             output.put((name, *value, regex, replace))
@@ -217,6 +232,12 @@ def print_worker(
                     filename, linenum, matched_line, matched, regex, replace = statement
 
                 if not DEVMODE:
+                    if matched is None:
+                        if pipemode:
+                            print(f"{filename}|{linenum}||{matched_line}|")
+                        else:
+                            print(f"{filename}-{linenum}\n\t{matched_line}")
+                        continue
                     all_groups = []
                     for match in regex.finditer(matched_line):
                         all_groups += [str(g) for g in match.groups() if g]

@@ -47,7 +47,7 @@ Other features include -
 ╰─>$ ./black-arrow/blackarrow.py -h
 usage: ba [-h] [-d DIRECTORIES [DIRECTORIES ...]] [-i IGNORE [IGNORE ...]]
           [-f FILENAME [FILENAME ...]] [-w WORKERS] [-p] [-e] [-l]
-          [-r REPLACE] [-D DEPTH] [--dev]
+          [-r REPLACE] [-C CONTEXT] [-D DEPTH] [--dev]
           R
 
 positional arguments:
@@ -69,10 +69,16 @@ optional arguments:
   -l, --lower           Check strict lower case?
   -r REPLACE, --replace REPLACE
                         Replace text found in place with supplied
+  -C CONTEXT, --context CONTEXT
+                        Show this many lines before and after each match
   -D DEPTH, --depth DEPTH
                         Directory depth to search in
   --dev                 Run in development mode (NO OUTPUT)
 ```
+
+For example, `ba error -C 2` shows up to two lines on either side of each
+match. Overlapping ranges print each line once. In pipe mode, context lines
+have empty match and capture fields. `--match-only` suppresses context.
 
 #### The Name
 
